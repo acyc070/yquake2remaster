@@ -1025,27 +1025,11 @@ CL_ParsePacketEntities(const frame_t *oldframe, frame_t *newframe)
 	}
 }
 
-static void
-CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
+static unsigned
+CL_ParsePlayerstateGetFlags(int protocol)
 {
-	unsigned flags, group, stats_size;
-	player_xstate_t *state;
+	unsigned flags;
 	int flag_short;
-
-	state = &newframe->playerstate;
-
-	/* clear to old value before delta parsing */
-	if (oldframe)
-	{
-		*state = oldframe->playerstate;
-		VectorCopy(oldframe->origin, newframe->origin);
-	}
-
-	else
-	{
-		memset(state, 0, sizeof(*state));
-		memset(newframe->origin, 0, sizeof(newframe->origin));
-	}
 
 	flag_short = MSG_ReadShort(&net_message);
 	if (flag_short == -1)
@@ -1054,7 +1038,7 @@ CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
 	}
 
 	flags = (unsigned short)flag_short;
-	if (flags & PS_MOREBITS)
+	if (cls.serverProtocol != PROTOCOL_Q2TEST_VERSION && flags & PS_MOREBITS)
 	{
 		flag_short = MSG_ReadShort(&net_message);
 		if (flag_short == -1)
@@ -1064,6 +1048,86 @@ CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
 
 		flags |= (unsigned short)flag_short << 16;
 	}
+
+	return flags;
+}
+
+static void
+CL_ParsePlayerstateGetStats(player_xstate_t *state, int protocol)
+{
+	unsigned group, stats_size;
+
+	/* parse stats */
+	if (IS_QII97_PROTOCOL(protocol) ||
+		IS_QIIRR_PROTOCOL(protocol) ||
+		(protocol == PROTOCOL_Q2TEST_VERSION))
+	{
+		stats_size = P_GetCountOfStats(protocol);
+	}
+	else
+	{
+		int b;
+
+		b = MSG_ReadByte(&net_message);
+		if (b < 0)
+		{
+			Com_Error(ERR_DROP, "%s: unexpected message end", __func__);
+		}
+		stats_size = b;
+	}
+
+	/* Read stats bits */
+	for (group = 0; group < (int)((stats_size + 31) / 32); group++)
+	{
+		int statbits, i;
+
+		statbits = MSG_ReadLong(&net_message);
+
+		for (i = group * 32; i < (group + 1) * 32; i++)
+		{
+			if (statbits & (1u << (i % 32)))
+			{
+				if (i < MAX_XSTATS)
+				{
+					state->stats[i] = MSG_ReadShort(&net_message);
+
+					if (i == STAT_PICKUP_STRING)
+					{
+						state->stats[i] = P_ConvertConfigStringFrom(state->stats[i],
+							protocol);
+					}
+				}
+				else
+				{
+					Com_DPrintf("%s: unknown stats %d: %d\n",
+						__func__, i, MSG_ReadShort(&net_message));
+				}
+			}
+		}
+	}
+}
+
+static void
+CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
+{
+	player_xstate_t *state;
+	unsigned flags;
+
+	state = &newframe->playerstate;
+
+	/* clear to old value before delta parsing */
+	if (oldframe)
+	{
+		*state = oldframe->playerstate;
+		VectorCopy(oldframe->origin, newframe->origin);
+	}
+	else
+	{
+		memset(state, 0, sizeof(*state));
+		memset(newframe->origin, 0, sizeof(newframe->origin));
+	}
+
+	flags = CL_ParsePlayerstateGetFlags(protocol);
 
 	/* parse the pmove_state_t */
 	if (flags & PS_M_TYPE)
@@ -1181,53 +1245,7 @@ CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
 		state->rdflags = MSG_ReadByte(&net_message);
 	}
 
-	/* parse stats */
-	if (IS_QII97_PROTOCOL(protocol) ||
-		IS_QIIRR_PROTOCOL(protocol))
-	{
-		stats_size = P_GetCountOfStats(protocol);
-	}
-	else
-	{
-		int b;
-
-		b = MSG_ReadByte(&net_message);
-		if (b < 0)
-		{
-			Com_Error(ERR_DROP, "%s: unexpected message end", __func__);
-		}
-		stats_size = b;
-	}
-
-	/* Read stats bits */
-	for (group = 0; group < (int)((stats_size + 31) / 32); group++)
-	{
-		int statbits, i;
-
-		statbits = MSG_ReadLong(&net_message);
-
-		for (i = group * 32; i < (group + 1) * 32; i++)
-		{
-			if (statbits & (1u << (i % 32)))
-			{
-				if (i < MAX_XSTATS)
-				{
-					state->stats[i] = MSG_ReadShort(&net_message);
-
-					if (i == STAT_PICKUP_STRING)
-					{
-						state->stats[i] = P_ConvertConfigStringFrom(state->stats[i],
-							protocol);
-					}
-				}
-				else
-				{
-					Com_DPrintf("%s: unknown stats %d: %d\n",
-						__func__, i, MSG_ReadShort(&net_message));
-				}
-			}
-		}
-	}
+	CL_ParsePlayerstateGetStats(state, protocol);
 
 	if (flags & PS_DAMAGE_BLEND)
 	{
@@ -1324,7 +1342,17 @@ CL_ParseFrame(void)
 	memset(&cl.frame, 0, sizeof(cl.frame));
 
 	cl.frame.serverframe = MSG_ReadLong(&net_message);
-	cl.frame.deltaframe = MSG_ReadLong(&net_message);
+
+	if (cls.serverProtocol == PROTOCOL_Q2TEST_VERSION)
+	{
+		/* Q2TEST send delta against baseline same as Quake */
+		cl.frame.deltaframe = -1;
+	}
+	else
+	{
+		cl.frame.deltaframe = MSG_ReadLong(&net_message);
+	}
+
 	cl.frame.servertime = cl.frame.serverframe * cl.frame_msec;
 
 	/* BIG HACK to let old demos continue to work */
@@ -2218,7 +2246,8 @@ CL_ParseStartSoundPacket(void)
 		return;
 	}
 
-	if (IS_QII97_PROTOCOL(cls.serverProtocol))
+	if (IS_QII97_PROTOCOL(cls.serverProtocol) ||
+		(cls.serverProtocol == PROTOCOL_Q2TEST_VERSION))
 	{
 		sound_num = MSG_ReadByte(&net_message);
 	}
@@ -2624,6 +2653,10 @@ CL_ParseServerMessage(void)
 			else if (cmd == 0x0b)
 			{
 				cls.serverProtocol = PROTOCOL_H2DEMO_VERSION;
+			}
+			else if (cmd == 0x0c)
+			{
+				cls.serverProtocol = PROTOCOL_RELEASE_VERSION;
 			}
 		}
 
