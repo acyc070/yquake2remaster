@@ -72,6 +72,10 @@ static const char *svc_strings[] = {
 
 	/* Quake World */
 	"svc_chokecount",
+
+	/* Heretic 2 */
+	"svc_levelmsg_centerprint",
+	"svc_changecdtrack",
 };
 
 void
@@ -1324,7 +1328,9 @@ CL_ParseFrame(void)
 	cl.frame.servertime = cl.frame.serverframe * cl.frame_msec;
 
 	/* BIG HACK to let old demos continue to work */
-	if (cls.serverProtocol != PROTOCOL_RELEASE_VERSION)
+	if (cls.serverProtocol != PROTOCOL_RELEASE_VERSION &&
+		cls.serverProtocol != PROTOCOL_Q2TEST_VERSION &&
+		cls.serverProtocol != PROTOCOL_H2DEMO_VERSION)
 	{
 		cl.surpressCount = MSG_ReadByte(&net_message);
 	}
@@ -2608,6 +2614,7 @@ CL_ParseServerMessage(void)
 			break;
 		}
 
+		/* Detect protocol by first cmd in stream */
 		if (!cls.serverProtocol)
 		{
 			if (cmd == 0x07)
@@ -2793,6 +2800,48 @@ CL_ParseServerMessage(void)
 			case svc_chokecount:
 				Com_DPrintf("%s: %d packages skipped\n",
 					__func__, MSG_ReadByte(&net_message));
+				break;
+
+			/* Heretic 2 */
+			case svc_levelmsg_centerprint:
+				{
+					const char *sound = NULL;
+
+					i = MSG_ReadShort(&net_message);
+					if (i < 0)
+					{
+						SHOWNET("END OF MESSAGE");
+						break;
+					}
+
+					SCR_CenterPrint(SV_LocalizationMessage(va("%d", i), &sound));
+					if (sound)
+					{
+						S_StartLocalSound(sound);
+					}
+				}
+				break;
+
+			case svc_changecdtrack:
+				{
+					i = MSG_ReadByte(&net_message);
+					if (i < 0)
+					{
+						SHOWNET("END OF MESSAGE");
+						break;
+					}
+					OGG_PlayTrack(va("%i", i), true, true);
+
+					i = MSG_ReadByte(&net_message);
+					if (i < 0)
+					{
+						SHOWNET("END OF MESSAGE");
+						break;
+					}
+
+					Com_DPrintf("%s: cd track %d looping unsupported\n",
+						__func__, i);
+				}
 				break;
 		}
 	}

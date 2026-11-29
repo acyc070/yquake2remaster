@@ -504,7 +504,7 @@ P_CmdConvert(int cmd, int protocol)
 			svc_centerprint,
 			-1, /* svc_gamemsg_centerprint */
 			-1, /* svc_gamemsgvar_centerprint */
-			-1, /* svc_levelmsg_centerprint */
+			svc_levelmsg_centerprint,
 			-1, /* svc_captionprint */
 			-1, /* svc_obituary */
 			svc_download,
@@ -513,7 +513,7 @@ P_CmdConvert(int cmd, int protocol)
 			svc_deltapacketentities,
 			svc_frame,
 			-1, /* svc_removeentities */
-			-1, /* svc_changeCDtrack */
+			svc_changecdtrack,
 			-1, /* svc_framenum */
 			-1, /* svc_demo_client_effect */
 			-1, /* svc_special_client_effect */
