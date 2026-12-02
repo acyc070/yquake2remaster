@@ -31,6 +31,8 @@
 #define SPAWNFLAG_TRIGGER_NOT_PLAYER 0x02
 #define SPAWNFLAG_TRIGGER_TRIGGERED 0x04
 #define SPAWNFLAG_TRIGGER_TOGGLE 0x08
+#define SPAWNFLAG_TRIGGER_LATCHED 0x10
+#define SPAWNFLAG_TRIGGER_CLIP 0x20
 #define SPAWNFLAG_COUNTER_NOMESSAGE 0x01
 #define SPAWNFLAG_PUSH_ONCE 0x01
 #define SPAWNFLAG_PUSH_PLUS 0x02
@@ -42,6 +44,9 @@
 #define SPAWNFLAG_HURT_SILENT 4
 #define SPAWNFLAG_HURT_NO_PROTECTION 8
 #define SPAWNFLAG_HURT_SLOW 16
+#define SPAWNFLAG_HURT_NO_PLAYERS 32
+#define SPAWNFLAG_HURT_NO_MONSTERS 64
+#define SPAWNFLAG_HURT_CLIPPED 128
 #define SPAWNFLAG_GRAVITY_TOGGLE 1
 #define SPAWNFLAG_GRAVITY_START_OFF 2
 #define SPAWNFLAG_GRAVITY_CLIPPED 4
@@ -75,8 +80,22 @@ InitTrigger(edict_t *self)
 
 	self->solid = SOLID_TRIGGER;
 	self->movetype = MOVETYPE_NONE;
-	gi.setmodel(self, self->model);
+	if (self->model)
+	{
+		gi.setmodel(self, self->model);
+	}
 	self->svflags = SVF_NOCLIENT;
+}
+
+static qboolean
+trigger_clips(edict_t *self, edict_t *other)
+{
+	trace_t trace;
+
+	trace = gi.clip(self, other->s.origin, other->mins, other->maxs,
+		other->s.origin, MASK_ALL);
+
+	return trace.allsolid || trace.startsolid || trace.fraction < 1.0;
 }
 
 /*
@@ -189,6 +208,12 @@ Touch_Multi(edict_t *self, edict_t *other, const cplane_t *plane /* unused */,
 		return;
 	}
 
+	if ((self->spawnflags & SPAWNFLAG_TRIGGER_CLIP) &&
+		!trigger_clips(self, other))
+	{
+		return;
+	}
+
 	if (!VectorCompare(self->movedir, vec3_origin))
 	{
 		vec3_t forward;
@@ -205,8 +230,94 @@ Touch_Multi(edict_t *self, edict_t *other, const cplane_t *plane /* unused */,
 	multi_trigger(self);
 }
 
+static qboolean
+latched_trigger_accepts(edict_t *self, edict_t *other)
+{
+	if (other->client)
+	{
+		if (self->spawnflags & SPAWNFLAG_TRIGGER_NOT_PLAYER)
+		{
+			return false;
+		}
+	}
+	else if (other->svflags & SVF_MONSTER)
+	{
+		if (!(self->spawnflags & SPAWNFLAG_TRIGGER_MONSTER))
+		{
+			return false;
+		}
+	}
+	else
+	{
+		return false;
+	}
+
+	if ((self->spawnflags & SPAWNFLAG_TRIGGER_CLIP) &&
+		!trigger_clips(self, other))
+	{
+		return false;
+	}
+
+	if (!VectorCompare(self->movedir, vec3_origin))
+	{
+		vec3_t forward;
+
+		AngleVectors(other->s.angles, forward, NULL, NULL);
+
+		if (_DotProduct(forward, self->movedir) < 0)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+void
+latched_trigger_think(edict_t *self)
+{
+	edict_t *touch[MAX_EDICTS];
+	edict_t *other;
+	int i, num;
+	qboolean occupied;
+
+	if (!self)
+	{
+		return;
+	}
+
+	self->nextthink = level.time + FRAMETIME;
+	occupied = false;
+	other = NULL;
+	num = gi.BoxEdicts(self->absmin, self->absmax,
+		touch, MAX_EDICTS, AREA_SOLID);
+
+	for (i = 0; i < num; i++)
+	{
+		if (latched_trigger_accepts(self, touch[i]))
+		{
+			other = touch[i];
+			occupied = true;
+			break;
+		}
+	}
+
+	if (!!self->count == occupied)
+	{
+		return;
+	}
+
+	if (other)
+	{
+		self->activator = other;
+	}
+
+	G_UseTargets(self, self->activator);
+	self->count = occupied;
+}
+
 /*
- * QUAKED trigger_multiple (.5 .5 .5) ? MONSTER NOT_PLAYER TRIGGERED TOGGLE
+ * QUAKED trigger_multiple (.5 .5 .5) ? MONSTER NOT_PLAYER TRIGGERED TOGGLE LATCHED CLIP
  * Variable sized repeatable trigger.  Must be targeted at one or more
  * entities. If "delay" is set, the trigger waits some time after
  * activating before firing.
@@ -263,19 +374,30 @@ SP_trigger_multiple(edict_t *ent)
 		ent->wait = 0.2;
 	}
 
-	ent->touch = Touch_Multi;
-	ent->movetype = MOVETYPE_NONE;
-	ent->svflags |= SVF_NOCLIENT;
+	InitTrigger(ent);
 
-	if (ent->spawnflags & (SPAWNFLAG_TRIGGER_TRIGGERED | SPAWNFLAG_TRIGGER_TOGGLE))
+	if (ent->spawnflags & SPAWNFLAG_TRIGGER_LATCHED)
 	{
-		ent->solid = SOLID_NOT;
-		ent->use = trigger_enable;
+		ent->solid = SOLID_TRIGGER;
+		ent->touch = NULL;
+		ent->use = Use_Multi;
+		ent->think = latched_trigger_think;
+		ent->nextthink = level.time + FRAMETIME;
 	}
 	else
 	{
-		ent->solid = SOLID_TRIGGER;
-		ent->use = Use_Multi;
+		ent->touch = Touch_Multi;
+
+		if (ent->spawnflags & (SPAWNFLAG_TRIGGER_TRIGGERED | SPAWNFLAG_TRIGGER_TOGGLE))
+		{
+			ent->solid = SOLID_NOT;
+			ent->use = trigger_enable;
+		}
+		else
+		{
+			ent->solid = SOLID_TRIGGER;
+			ent->use = Use_Multi;
+		}
 	}
 
 	if (!VectorCompare(ent->s.angles, vec3_origin))
@@ -283,7 +405,6 @@ SP_trigger_multiple(edict_t *ent)
 		G_SetMovedir(ent->s.angles, ent->movedir);
 	}
 
-	gi.setmodel(ent, ent->model);
 	gi.linkentity(ent);
 }
 
@@ -640,6 +761,12 @@ trigger_push_touch(edict_t *self, edict_t *other, const cplane_t *plane /* unuse
 		return;
 	}
 
+	if ((self->spawnflags & SPAWNFLAG_PUSH_CLIP) &&
+		!trigger_clips(self, other))
+	{
+		return;
+	}
+
 	if (strcmp(other->classname, "grenade") == 0)
 	{
 		VectorScale(self->movedir, self->speed * 10, other->velocity);
@@ -817,7 +944,7 @@ SP_trigger_push(edict_t *self)
 	else if (self->spawnflags & SPAWNFLAG_PUSH_START_OFF)
 	{
 		gi.dprintf("trigger_push is START_OFF but not targeted.\n");
-		self->svflags = 0;
+		self->svflags = SVF_NONE;
 		self->touch = NULL;
 		self->solid = SOLID_BSP;
 		self->movetype = MOVETYPE_PUSH;
@@ -899,6 +1026,12 @@ hurt_touch(edict_t *self, edict_t *other, const cplane_t *plane /* unused */,
 	}
 
 	if (!other->takedamage)
+	{
+		return;
+	}
+
+	if ((self->spawnflags & SPAWNFLAG_HURT_CLIPPED) &&
+		!trigger_clips(self, other))
 	{
 		return;
 	}
@@ -1016,6 +1149,12 @@ trigger_gravity_touch(edict_t *self, edict_t *other, const cplane_t *plane /* un
 		return;
 	}
 
+	if ((self->spawnflags & SPAWNFLAG_GRAVITY_CLIPPED) &&
+		!trigger_clips(self, other))
+	{
+		return;
+	}
+
 	other->gravity = self->gravity;
 }
 
@@ -1102,6 +1241,12 @@ trigger_monsterjump_touch(edict_t *self, edict_t *other, const cplane_t *plane /
 		return;
 	}
 
+	if ((self->spawnflags & SPAWNFLAG_MONSTERJUMP_CLIPPED) &&
+		!trigger_clips(self, other))
+	{
+		return;
+	}
+
 	/* set XY even if not on ground, so the jump will clear lips */
 	other->velocity[0] = self->movedir[0] * self->speed;
 	other->velocity[1] = self->movedir[1] * self->speed;
@@ -1156,6 +1301,12 @@ trigger_flashlight_touch(edict_t *self, edict_t *other, const cplane_t *plane /*
 		const csurface_t *surf /* unused */)
 {
 	if (!other->client)
+	{
+		return;
+	}
+
+	if ((self->spawnflags & SPAWNFLAG_FLASHLIGHT_CLIPPED) &&
+		!trigger_clips(self, other))
 	{
 		return;
 	}

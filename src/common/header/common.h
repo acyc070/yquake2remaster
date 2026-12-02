@@ -312,6 +312,7 @@ enum svc_ops_e
 	/* Heretic 2 */
 	svc_levelmsg_centerprint,
 	svc_changecdtrack,
+	svc_framenum,
 };
 
 /* ============================================== */
@@ -744,7 +745,7 @@ int CM_NumInlineModels(void);
 const char *CM_EntityString(int *size);
 
 /* creates a clipping hull for an arbitrary box */
-int CM_HeadnodeForBox(vec3_t mins, vec3_t maxs);
+int CM_HeadnodeForBox(const vec3_t mins, const vec3_t maxs);
 
 /* returns an ORed contents mask */
 int CM_PointContents(const vec3_t p, int headnode);
