@@ -47,8 +47,13 @@ For complete technical specifications and compatibility tables, see [.agents/doc
 
 ### Games:
 
+* Classic assets:
+ * [Q2Test](https://archive.org/details/QuakeII_1020)
+ * [Q2Demo](https://deponie.yamagi.org/quake2/idstuff/q2-314-demo-x86.exe)
+ * [Q2 Release](https://store.steampowered.com/app/2320/Quake_II/)
 * Quake 2 ReRelease:
   * SDK: <https://github.com/id-Software/quake2-rerelease-dll>
+  * Q2Pro-rerelease: <https://github.com/q2pro/q2pro-rerelease-dll>
   * Tech info: <https://bethesda.net/en/article/6NIyBxapXOurTKtF4aPiF4/enhancing-quake-ii>
   * PSX source: <https://www.moddb.com/mods/quake-ii-psx/downloads/quake-ii-psx-10-sources>
   * PSX Mod: <https://www.moddb.com/mods/quake-ii-psx>
@@ -91,92 +96,15 @@ For complete technical specifications and compatibility tables, see [.agents/doc
 
 ### Games check videos:
 
-* 8.71RR16+:
+* Next release:
+
+[![Check Q2Test protocol](https://img.youtube.com/vi/pLoJWe3L0Ow/hqdefault.jpg)](https://www.youtube.com/watch?v=pLoJWe3L0Ow)
+
+* 8.71RR17:
 
 [![Check CTC/Level menu](https://img.youtube.com/vi/qsVZxdeYbsU/hqdefault.jpg)](https://www.youtube.com/watch?v=qsVZxdeYbsU)
 [![Check demo protocol](https://img.youtube.com/vi/_R7kf0anjng/hqdefault.jpg)](https://www.youtube.com/watch?v=_R7kf0anjng)
 [![Check Infinity state](https://img.youtube.com/vi/2nHpWCUecYw/hqdefault.jpg)](https://www.youtube.com/watch?v=2nHpWCUecYw)
-
-* 8.71RR15+:
-
-[![Check Oblivion](https://img.youtube.com/vi/D_bWu4apLLg/hqdefault.jpg)](https://www.youtube.com/watch?v=D_bWu4apLLg)
-[![Check Oblivion/Ininity state](https://img.youtube.com/vi/uixogpssDSI/hqdefault.jpg)](https://www.youtube.com/watch?v=uixogpssDSI)
-[![Check BSP46 state](https://img.youtube.com/vi/dmrfJeqW9HU/hqdefault.jpg)](https://www.youtube.com/watch?v=dmrfJeqW9HU)
-[![Check release state](https://img.youtube.com/vi/vFpdbPOcU4A/hqdefault.jpg)](https://www.youtube.com/watch?v=vFpdbPOcU4A)
-
-* 8.61RR15+:
-
-[![Check hologram implementation](https://img.youtube.com/vi/jTaCyx3KCr0/hqdefault.jpg)](https://www.youtube.com/watch?v=jTaCyx3KCr0)
-
-* 8.61RR14+:
-
-[![Check dynamic animation for weapons](https://img.youtube.com/vi/R8crz-ISkeA/hqdefault.jpg)](https://www.youtube.com/watch?v=R8crz-ISkeA)
-[![Check infinity mod](https://img.youtube.com/vi/JYw_FEjaPJ4/hqdefault.jpg)](https://www.youtube.com/watch?v=JYw_FEjaPJ4)
-
-* 8.61RR13+:
-
-[![Check dynamic player swim](https://img.youtube.com/vi/8N_TJPsgvC0/hqdefault.jpg)](https://www.youtube.com/watch?v=8N_TJPsgvC0)
-[![Check demo maps](https://img.youtube.com/vi/VkhrEOtKeZE/hqdefault.jpg)](https://www.youtube.com/watch?v=VkhrEOtKeZE)
-[![Check demo maps](https://img.youtube.com/vi/SHZAEkgUJLg/hqdefault.jpg)](https://www.youtube.com/watch?v=SHZAEkgUJLg)
-
-Checked with:
- * [Q2Test](https://archive.org/details/QuakeII_1020)
- * [Q2Demo](https://deponie.yamagi.org/quake2/idstuff/q2-314-demo-x86.exe)
- * [Q2 Release](https://store.steampowered.com/app/2320/Quake_II/)
-
-* 8.61RR13:
-
-[![Check dynamic frames](https://img.youtube.com/vi/dXJ5vOsYdvQ/hqdefault.jpg)](https://www.youtube.com/watch?v=dXJ5vOsYdvQ)
-
-* 8.52RR13+:
-
-[![Check dynamic frames split](https://img.youtube.com/vi/_CPmh5_TLbk/hqdefault.jpg)](https://www.youtube.com/watch?v=_CPmh5_TLbk)
-[![Check dynamic frames groups](https://img.youtube.com/vi/qDSaRBsnh3k/hqdefault.jpg)](https://www.youtube.com/watch?v=qDSaRBsnh3k)
-[![Check menu translation and fog](https://img.youtube.com/vi/HHj6m0z0uGA/hqdefault.jpg)](https://www.youtube.com/watch?v=HHj6m0z0uG)
-
-* 8.52RR12+:
-
-[![Quake I + Half Life 1 Demo](https://img.youtube.com/vi/_KY4bQpij0c/hqdefault.jpg)](https://www.youtube.com/watch?v=_KY4bQpij0c)
-[![Quake I + Hexen 2](https://img.youtube.com/vi/uU87u1iEBeg/hqdefault.jpg)](https://www.youtube.com/watch?v=uU87u1iEBeg)
-[![Heretic 2 Book / Translate](https://img.youtube.com/vi/4Sr_rhYP2lo/hqdefault.jpg)](https://www.youtube.com/watch?v=4Sr_rhYP2lo)
-
-* 8.52RR12:
-
-[![4k+ coordinates + flare](https://img.youtube.com/vi/L6BTWUUVh_k/hqdefault.jpg)](https://www.youtube.com/watch?v=L6BTWUUVh_k)
-
-* 8.51RR12:
-
-[![PSX check](https://img.youtube.com/vi/jAcNMbvrPe4/hqdefault.jpg)](https://www.youtube.com/watch?v=jAcNMbvrPe4)
-[![Vault check](https://img.youtube.com/vi/a338jWr6uTc/hqdefault.jpg)](https://www.youtube.com/watch?v=a338jWr6uTc)
-
-* 8.42RR12+:
-
-[![JaBot check](https://img.youtube.com/vi/uW3XDxrjQOU/hqdefault.jpg)](https://www.youtube.com/watch?v=uW3XDxrjQOU)
-[![Translation check](https://img.youtube.com/vi/8Tlm8lSY5x8/hqdefault.jpg)](https://www.youtube.com/watch?v=8Tlm8lSY5x8)
-[![Anacronox dance sector issue](https://img.youtube.com/vi/PR2_nK7DFJM/hqdefault.jpg)](https://www.youtube.com/watch?v=PR2_nK7DFJM)
-
-* 8.42RR11:
-
-[![First episode](https://img.youtube.com/vi/Ha1FuVXaQSE/hqdefault.jpg)](https://www.youtube.com/watch?v=Ha1FuVXaQSE)
-[![Q2DQ2](https://img.youtube.com/vi/6P3wJojExyI/hqdefault.jpg)](https://www.youtube.com/watch?v=6P3wJojExyI)
-[![8.42RR11](https://img.youtube.com/vi/ukqBrx80ESM/hqdefault.jpg)](https://www.youtube.com/watch?v=ukqBrx80ESM)
-
-* 8.42RR10:
-
-[![8.42RR10](https://img.youtube.com/vi/obIrzYsNxBY/hqdefault.jpg)](https://www.youtube.com/watch?v=obIrzYsNxBY)
-
-* 8.42RR9:
-
-[![8.42RR9](https://img.youtube.com/vi/N0iHhEDkZFg/hqdefault.jpg)](https://www.youtube.com/watch?v=N0iHhEDkZFg)
-
-* 8.42RR8:
-
-[![8.42RR8](https://img.youtube.com/vi/NJ7T0cdyqk8/hqdefault.jpg)](https://www.youtube.com/watch?v=NJ7T0cdyqk8)
-
-* 8.31RR7:
-
-[![8.31RR7](https://img.youtube.com/vi/VAFs1HtQU_0/hqdefault.jpg)](https://www.youtube.com/watch?v=VAFs1HtQU_0)
-
 
 ### Goals, fully finished goals could be checked in [here](CHANGELOG):
 
@@ -195,7 +123,6 @@ Checked with:
 * [ ] game: code has not reset ctf flag on load saves,
 * [ ] game: check RealBoundingBox with frame box,
 * [ ] game/client: update bound box based on frame number,
-* [ ] ReRelease: show whole path of map in console showed by tab,
 * [ ] ReRelease: incorrect dead animation for Arachnid,
 * [ ] ReRelease: broken fire effect for Guardian.
 * [ ] ReRelease: water in basicsjam1_ziutek,
@@ -205,7 +132,6 @@ Checked with:
 * [ ] ReRelease: support `tactile/*/*.bnvib/.wav` feedback load,
 * [ ] ReRelease: console `~` incorrectly show multibyte characters,
 * [ ] ReRelease: basicsjam1_detrohogga: fix droptofloor startsolid,
-* [ ] ReRelease: mgu5m2: glitch at `-773 -911 190`,
 * [ ] gl1, gl3, gl4, vk, soft: implement direction of `CS_SHADOWLIGHTS`,
 * [ ] gl3, gl4: implement color multiplication and alpha gradient for `misc_flare`,
 * [ ] vk: fix and port `r_bloom`,
@@ -217,8 +143,6 @@ Checked with:
 * [ ] ReRelease: Add support of `info_world_text`,
 * [ ] ReRelease: Add support of `target_healthbar`,
 * [ ] ReRelease: Add support of `target_poi`,
-* [ ] ReRelease: Add support of `trigger_coop_relay`,
-* [ ] ReRelease: Add support of `trigger_health_relay`,
 * [ ] ReRelease: single player support,
 * [ ] ReRelease: support effects and additional flags when possible,
 * [ ] ReRelease: modified game code support with removed KEX only related code.
@@ -256,9 +180,16 @@ Checked with:
 * [ ] Oblivion: Add support of `weapon_rtdu`,
 * [ ] Oblivion: Add dynamic animation based on `activate` for `badass` and `floater`,
 * [ ] game: share `ired_enforce_limit`, `mine_enforce_limit`, `detpack_enforce_limit`,
+* [ ] game: fix gaps in q2test protocol (demo record view direction and throw grenade),
 * [ ] Dynamic count of entities on client.
 
 ### Next release:
+
+* [x] ReRelease: Add support of `trigger_coop_relay`,
+* [x] ReRelease: Add support of `trigger_health_relay`,
+* [x] game: Initial support of Q2Test protocol,
+* [x] ReRelease: show whole path of map in console showed by tab,
+* [x] ReRelease: mgu5m2: glitch at `-773 -911 190`,
 
 ### Not a goal:
 

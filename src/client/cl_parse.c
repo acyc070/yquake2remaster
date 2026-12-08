@@ -72,6 +72,11 @@ static const char *svc_strings[] = {
 
 	/* Quake World */
 	"svc_chokecount",
+
+	/* Heretic 2 */
+	"svc_levelmsg_centerprint",
+	"svc_changecdtrack",
+	"svc_framenum",
 };
 
 void
@@ -779,6 +784,9 @@ CL_DeltaEntity(frame_t *frame, int newnum, const entity_xstate_t *old, uint64_t 
 
 	CL_ParseDelta(old, state, newnum, bits);
 
+	state->effects = P_EntityEffectsConvert(state->effects, cls.serverProtocol);
+	state->renderfx = P_EntityRenderfxConvert(state->renderfx, cls.serverProtocol);
+
 	/* some data changes will force no lerping */
 	if ((state->modelindex != ent->current.modelindex) ||
 		(state->modelindex2 != ent->current.modelindex2) ||
@@ -1021,12 +1029,92 @@ CL_ParsePacketEntities(const frame_t *oldframe, frame_t *newframe)
 	}
 }
 
-static void
-CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
+static unsigned
+CL_ParsePlayerstateGetFlags(int protocol)
 {
-	unsigned flags, group, stats_size;
-	player_xstate_t *state;
+	unsigned flags;
 	int flag_short;
+
+	flag_short = MSG_ReadShort(&net_message);
+	if (flag_short == -1)
+	{
+		Com_Error(ERR_DROP, "%s: unexpected message end", __func__);
+	}
+
+	flags = (unsigned short)flag_short;
+	if (cls.serverProtocol != PROTOCOL_Q2TEST_VERSION && flags & PS_MOREBITS)
+	{
+		flag_short = MSG_ReadShort(&net_message);
+		if (flag_short == -1)
+		{
+			Com_Error(ERR_DROP, "%s: unexpected message end", __func__);
+		}
+
+		flags |= (unsigned short)flag_short << 16;
+	}
+
+	return flags;
+}
+
+static void
+CL_ParsePlayerstateGetStats(player_xstate_t *state, int protocol)
+{
+	unsigned group, stats_size;
+
+	/* parse stats */
+	if (IS_QII97_PROTOCOL(protocol) ||
+		IS_QIIRR_PROTOCOL(protocol) ||
+		(protocol == PROTOCOL_Q2TEST_VERSION))
+	{
+		stats_size = P_GetCountOfStats(protocol);
+	}
+	else
+	{
+		int b;
+
+		b = MSG_ReadByte(&net_message);
+		if (b < 0)
+		{
+			Com_Error(ERR_DROP, "%s: unexpected message end", __func__);
+		}
+		stats_size = b;
+	}
+
+	/* Read stats bits */
+	for (group = 0; group < (int)((stats_size + 31) / 32); group++)
+	{
+		int statbits, i;
+
+		statbits = MSG_ReadLong(&net_message);
+
+		for (i = group * 32; i < (group + 1) * 32; i++)
+		{
+			if (statbits & (1u << (i % 32)))
+			{
+				if (i < MAX_XSTATS)
+				{
+					state->stats[i] = MSG_ReadShort(&net_message);
+
+					if (i == STAT_PICKUP_STRING)
+					{
+						state->stats[i] = P_ConvertConfigStringFrom(state->stats[i],
+							protocol);
+					}
+				}
+				else
+				{
+					Com_DPrintf("%s: unknown stats %d: %d\n",
+						__func__, i, MSG_ReadShort(&net_message));
+				}
+			}
+		}
+	}
+}
+
+static void
+CL_ParsePlayerstateQ2RR(frame_t *oldframe, frame_t *newframe, int protocol, unsigned flags)
+{
+	player_xstate_t *state;
 
 	state = &newframe->playerstate;
 
@@ -1036,29 +1124,10 @@ CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
 		*state = oldframe->playerstate;
 		VectorCopy(oldframe->origin, newframe->origin);
 	}
-
 	else
 	{
 		memset(state, 0, sizeof(*state));
 		memset(newframe->origin, 0, sizeof(newframe->origin));
-	}
-
-	flag_short = MSG_ReadShort(&net_message);
-	if (flag_short == -1)
-	{
-		Com_Error(ERR_DROP, "%s: unexpected message end", __func__);
-	}
-
-	flags = (unsigned short)flag_short;
-	if (flags & PS_MOREBITS)
-	{
-		flag_short = MSG_ReadShort(&net_message);
-		if (flag_short == -1)
-		{
-			Com_Error(ERR_DROP, "%s: unexpected message end", __func__);
-		}
-
-		flags |= (unsigned short)flag_short << 16;
 	}
 
 	/* parse the pmove_state_t */
@@ -1146,10 +1215,11 @@ CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
 		else
 		{
 			state->gunindex = MSG_ReadShort(&net_message);
-			if (state->gunindex < 0 || state->gunindex >= MAX_MODELS)
-			{
-				Com_Error(ERR_DROP, "%s: bad gunindex %d", __func__, state->gunindex);
-			}
+		}
+
+		if (state->gunindex < 0 || state->gunindex >= MAX_MODELS)
+		{
+			Com_Error(ERR_DROP, "%s: bad gunindex %d", __func__, state->gunindex);
 		}
 	}
 
@@ -1161,10 +1231,7 @@ CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
 
 	if (flags & PS_BLEND)
 	{
-		state->blend[0] = MSG_ReadByte(&net_message) / 255.0f;
-		state->blend[1] = MSG_ReadByte(&net_message) / 255.0f;
-		state->blend[2] = MSG_ReadByte(&net_message) / 255.0f;
-		state->blend[3] = MSG_ReadByte(&net_message) / 255.0f;
+		MSG_ReadBlend(&net_message, state->blend);
 	}
 
 	if (flags & PS_FOV)
@@ -1177,53 +1244,7 @@ CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
 		state->rdflags = MSG_ReadByte(&net_message);
 	}
 
-	/* parse stats */
-	if (IS_QII97_PROTOCOL(protocol) ||
-		IS_QIIRR_PROTOCOL(protocol))
-	{
-		stats_size = P_GetCountOfStats(protocol);
-	}
-	else
-	{
-		int b;
-
-		b = MSG_ReadByte(&net_message);
-		if (b < 0)
-		{
-			Com_Error(ERR_DROP, "%s: unexpected message end", __func__);
-		}
-		stats_size = b;
-	}
-
-	/* Read stats bits */
-	for (group = 0; group < (int)((stats_size + 31) / 32); group++)
-	{
-		int statbits, i;
-
-		statbits = MSG_ReadLong(&net_message);
-
-		for (i = group * 32; i < (group + 1) * 32; i++)
-		{
-			if (statbits & (1u << (i % 32)))
-			{
-				if (i < MAX_XSTATS)
-				{
-					state->stats[i] = MSG_ReadShort(&net_message);
-
-					if (i == STAT_PICKUP_STRING)
-					{
-						state->stats[i] = P_ConvertConfigStringFrom(state->stats[i],
-							protocol);
-					}
-				}
-				else
-				{
-					Com_DPrintf("%s: unknown stats %d: %d\n",
-						__func__, i, MSG_ReadShort(&net_message));
-				}
-			}
-		}
-	}
+	CL_ParsePlayerstateGetStats(state, protocol);
 
 	if (flags & PS_DAMAGE_BLEND)
 	{
@@ -1246,6 +1267,77 @@ CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
 
 		team_id = MSG_ReadByte(&net_message);
 		Com_DPrintf("%s: team id %d\n", __func__, team_id);
+	}
+}
+
+/* Q2Test always deltas from raw baselines, same as Quake. */
+static void
+CL_ParsePlayerstateQ2Test(frame_t *newframe, int protocol, unsigned flags)
+{
+	player_xstate_t *state = &newframe->playerstate;
+
+	memset(state, 0, sizeof(*state));
+
+	MSG_ReadOrigin(&net_message, cl.frame.origin, cls.serverProtocol);
+	VectorCopy(cl.frame.origin, state->pmove.origin);
+
+	MSG_ReadViewAngles(&net_message, state->viewangles, protocol);
+	MSG_ReadDeltaAngles(&net_message, state->pmove.delta_angles, protocol);
+
+	if (cl.attractloop)
+	{
+		state->pmove.pm_type = PM_FREEZE; /* demo playback */
+	}
+
+	state->fov = 90.0f;
+	state->rdflags = 0;
+
+	if (flags & PS_WEAPONINDEX)
+	{
+		state->gunindex = MSG_ReadByte(&net_message);
+		/* unknow field */
+		MSG_ReadByte(&net_message);
+	}
+
+	if (flags & PS_WEAPONFRAME)
+	{
+		MSG_ReadWeaponFrameAngles(&net_message, state->gunoffset,
+			state->gunangles, &state->gunframe, protocol);
+	}
+
+	if (flags & PS_BLEND)
+	{
+		MSG_ReadBlend(&net_message, state->blend);
+	}
+
+	if (flags & PS_FOV)
+	{
+		state->fov = MSG_ReadByte(&net_message);
+	}
+
+	if (flags & PS_RDFLAGS)
+	{
+		state->rdflags = MSG_ReadByte(&net_message);
+	}
+
+	CL_ParsePlayerstateGetStats(state, protocol);
+}
+
+static void
+CL_ParsePlayerstate(frame_t *oldframe, frame_t *newframe, int protocol)
+{
+	unsigned flags;
+
+	flags = CL_ParsePlayerstateGetFlags(protocol);
+	flags = P_PlayerInfoFlagsConvert(flags, protocol);
+
+	if (cls.serverProtocol == PROTOCOL_Q2TEST_VERSION)
+	{
+		CL_ParsePlayerstateQ2Test(newframe, protocol, flags);
+	}
+	else
+	{
+		CL_ParsePlayerstateQ2RR(oldframe, newframe, protocol, flags);
 	}
 }
 
@@ -1320,11 +1412,23 @@ CL_ParseFrame(void)
 	memset(&cl.frame, 0, sizeof(cl.frame));
 
 	cl.frame.serverframe = MSG_ReadLong(&net_message);
-	cl.frame.deltaframe = MSG_ReadLong(&net_message);
+
+	if (cls.serverProtocol == PROTOCOL_Q2TEST_VERSION)
+	{
+		/* Q2TEST send delta against baseline same as Quake */
+		cl.frame.deltaframe = -1;
+	}
+	else
+	{
+		cl.frame.deltaframe = MSG_ReadLong(&net_message);
+	}
+
 	cl.frame.servertime = cl.frame.serverframe * cl.frame_msec;
 
 	/* BIG HACK to let old demos continue to work */
-	if (cls.serverProtocol != PROTOCOL_RELEASE_VERSION)
+	if (cls.serverProtocol != PROTOCOL_RELEASE_VERSION &&
+		cls.serverProtocol != PROTOCOL_Q2TEST_VERSION &&
+		cls.serverProtocol != PROTOCOL_H2DEMO_VERSION)
 	{
 		cl.surpressCount = MSG_ReadByte(&net_message);
 	}
@@ -1555,8 +1659,7 @@ CL_ParseServerData(void)
 	Com_DPrintf("Used %d ms frame time\n", cl.frame_msec);
 
 	if ((cl_shownet->value == 0) &&
-		((i == PROTOCOL_H2DEMO_VERSION) ||
-		 (i == PROTOCOL_Q2TEST_VERSION)))
+		((i == PROTOCOL_H2DEMO_VERSION)))
 	{
 		Com_Error(ERR_DROP, "Network protocol '%s' is currently unsupported\n",
 			CL_GetProtocolName(i));
@@ -2212,7 +2315,8 @@ CL_ParseStartSoundPacket(void)
 		return;
 	}
 
-	if (IS_QII97_PROTOCOL(cls.serverProtocol))
+	if (IS_QII97_PROTOCOL(cls.serverProtocol) ||
+		(cls.serverProtocol == PROTOCOL_Q2TEST_VERSION))
 	{
 		sound_num = MSG_ReadByte(&net_message);
 	}
@@ -2608,6 +2712,7 @@ CL_ParseServerMessage(void)
 			break;
 		}
 
+		/* Detect protocol by first cmd in stream */
 		if (!cls.serverProtocol)
 		{
 			if (cmd == 0x07)
@@ -2617,6 +2722,10 @@ CL_ParseServerMessage(void)
 			else if (cmd == 0x0b)
 			{
 				cls.serverProtocol = PROTOCOL_H2DEMO_VERSION;
+			}
+			else if (cmd == 0x0c)
+			{
+				cls.serverProtocol = PROTOCOL_RELEASE_VERSION;
 			}
 		}
 
@@ -2793,6 +2902,54 @@ CL_ParseServerMessage(void)
 			case svc_chokecount:
 				Com_DPrintf("%s: %d packages skipped\n",
 					__func__, MSG_ReadByte(&net_message));
+				break;
+
+			/* Heretic 2 */
+			case svc_levelmsg_centerprint:
+				{
+					const char *sound = NULL;
+
+					i = MSG_ReadShort(&net_message);
+					if (i < 0)
+					{
+						SHOWNET("END OF MESSAGE");
+						break;
+					}
+
+					SCR_CenterPrint(SV_LocalizationMessage(va("%d", i), &sound));
+					if (sound)
+					{
+						S_StartLocalSound(sound);
+					}
+				}
+				break;
+
+			case svc_changecdtrack:
+				{
+					i = MSG_ReadByte(&net_message);
+					if (i < 0)
+					{
+						SHOWNET("END OF MESSAGE");
+						break;
+					}
+					OGG_PlayTrack(va("%i", i), true, true);
+
+					i = MSG_ReadByte(&net_message);
+					if (i < 0)
+					{
+						SHOWNET("END OF MESSAGE");
+						break;
+					}
+
+					Com_DPrintf("%s: cd track %d looping unsupported\n",
+						__func__, i);
+				}
+				break;
+
+			case svc_framenum:
+				cl.frame.serverframe = MSG_ReadLong(&net_message);
+				cl.frame.servertime = cl.frame.serverframe * cl.frame_msec;
+				cl.time = cl.frame.servertime;
 				break;
 		}
 	}
