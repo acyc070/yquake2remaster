@@ -32,7 +32,7 @@
 #include "shared.h"
 #include "crc.h"
 
-#define YQ2VERSION "8.71RR17"
+#define YQ2VERSION "8.81RR17"
 #define BASEDIRNAME "baseq2"
 
 #ifndef YQ2OSTYPE
@@ -312,7 +312,6 @@ enum svc_ops_e
 
 	/* Heretic 2 */
 	svc_levelmsg_centerprint,
-	svc_captionprint,
 	svc_changecdtrack,
 	svc_framenum,
 };
