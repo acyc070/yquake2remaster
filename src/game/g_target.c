@@ -81,6 +81,70 @@ SP_target_temp_entity(edict_t *ent)
 	ent->use = Use_Target_Tent;
 }
 
+/*
+ * QUAKED target_healthbar (0 1 0) (-8 -8 -8) (8 8 8) PVS_ONLY
+ *
+ * Display a HUD health bar for the entity named by "target".
+ * "delay" is how long an empty bar remains registered after its
+ * target dies.
+ */
+void
+Use_Target_Healthbar(edict_t *ent, edict_t *other /* unused */,
+		edict_t *activator /* unused */)
+{
+	int i;
+
+	if (!ent || !ent->target)
+	{
+		return;
+	}
+
+	ent->enemy = G_PickTarget(ent->target);
+	ent->timestamp = 0;
+
+	if (!ent->enemy)
+	{
+		return;
+	}
+
+	for (i = 0; i < MAX_HEALTH_BARS; i++)
+	{
+		if (level.health_bar_entities[i] == ent)
+		{
+			return;
+		}
+	}
+
+	for (i = 0; i < MAX_HEALTH_BARS; i++)
+	{
+		if (!level.health_bar_entities[i])
+		{
+			level.health_bar_entities[i] = ent;
+			return;
+		}
+	}
+
+	gi.dprintf("%s: too many health bars\n", ent->classname);
+}
+
+void
+SP_target_healthbar(edict_t *ent)
+{
+	if (!ent)
+	{
+		return;
+	}
+
+	if (!ent->target)
+	{
+		gi.dprintf("target_healthbar at %s without a target\n",
+			vtos(ent->s.origin));
+		return;
+	}
+
+	ent->use = Use_Target_Healthbar;
+}
+
 /* ========================================================== */
 
 /*
@@ -535,17 +599,44 @@ use_target_changelevel(edict_t *self, edict_t *other, edict_t *activator)
 	/* if map has a landmark, store position instead of using spawn next map */
 	if (activator && activator->client && !deathmatch->value)
 	{
+		vec3_t landmark_axes[3] = {
+			{1.0f, 0.0f, 0.0f},
+			{0.0f, 1.0f, 0.0f},
+			{0.0f, 0.0f, 1.0f}
+		};
+
 		activator->client->landmark_name = NULL;
+		VectorClear(activator->client->landmark_rel_pos);
 		self->target_ent = NULL;
 
-		if (self->target && self->target[0])
+		if (self->target && self->target[0] &&
+			(self->target_ent = G_PickTarget(self->target)) != NULL)
 		{
-			self->target_ent = G_PickTarget(self->target);
+			const int angle_order[3] = {PITCH, ROLL, YAW};
+			int i;
 
-			if (self->target_ent && activator && activator->client)
+			activator->client->landmark_name =
+				G_CopyString(self->target_ent->targetname, TAG_GAME);
+			VectorSubtract(activator->s.origin, self->target_ent->s.origin,
+				activator->client->landmark_rel_pos);
+
+			for (i = 0; i < 3; i++)
 			{
-				activator->client->landmark_name = G_CopyString(self->target_ent->targetname, TAG_GAME);
+				int axis = angle_order[i];
+				vec3_t rotated;
+				float angle = -self->target_ent->s.angles[axis];
+
+				RotatePointAroundVector(rotated, landmark_axes[axis],
+					activator->client->landmark_rel_pos, angle);
+				VectorCopy(rotated, activator->client->landmark_rel_pos);
+
+				RotatePointAroundVector(rotated, landmark_axes[axis],
+					activator->client->oldvelocity, angle);
+				VectorCopy(rotated, activator->client->oldvelocity);
 			}
+
+			VectorSubtract(activator->client->ps.viewangles,
+				self->target_ent->s.angles, activator->client->oldviewangles);
 		}
 	}
 
@@ -1537,7 +1628,7 @@ SP_target_lightramp(edict_t *self)
 /* ========================================================== */
 
 /*
- * QUAKED target_earthquake (1 0 0) (-8 -8 -8) (8 8 8) SILENT
+ * QUAKED target_earthquake (1 0 0) (-8 -8 -8) (8 8 8) SILENT TOGGLE ? ONE_SHOT
  *
  * When triggered, this initiates a level-wide earthquake.
  * All players and monsters are affected.
@@ -1614,6 +1705,13 @@ target_earthquake_use(edict_t *self, edict_t *other /* unused */, edict_t *activ
 {
 	if (!self || !activator)
 	{
+		return;
+	}
+
+	if ((self->spawnflags & SPAWNFLAGS_EARTHQUAKE_TOGGLE) && self->nextthink)
+	{
+		self->nextthink = 0;
+		self->timestamp = 0;
 		return;
 	}
 
